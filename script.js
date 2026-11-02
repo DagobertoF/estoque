@@ -1,268 +1,136 @@
-const supabaseUrl = "https://vxrmaqdezjfizlbjmpuj.supabase.co";
-const supabaseKey = "sb_publishable_th74EEn9qPhWqlvnjXpuqA_L3T3v4wC";
-
-const supabaseClient = window.supabase.createClient(supabaseUrl, supabaseKey);
-
-const form_produto = document.getElementById("form_produto");
-if (form_produto) {
-  form_produto.addEventListener("submit", async function (event) {
-    event.preventDefault();
-
-    const nome = document.getElementById("nome").value;
-    const quantidade = document.getElementById("quantidade").value;
-    const qnt_minima = document.getElementById("qnt_minima").value;
-    const preco = document.getElementById("preco").value;
-    const fornecedor = document.getElementById("fornecedor").value;
-
-    const { data, error } = await supabaseClient.from("produtos").insert([
-      {
-        nome: nome,
-        quantidade: quantidade,
-        quantidade_minima: qnt_minima,
-        preco: preco,
-        fornecedor: fornecedor,
-      },
-    ]);
-
-    if (error) {
-      console.error("Erro ao Cadastrar:", error);
-    } else {
-      console.log("Produto Cadastrado com Sucesso!", data);
-      window.location.href = "dashboard.html";
-    }
-  });
-}
-
-const lista_produtos = document.getElementById("lista_produtos");
-
-const pesquisa_produto = document.getElementById("pesquisa_produto");
-
-if (pesquisa_produto) {
-  pesquisa_produto.addEventListener("input", function () {
-    carregarProdutos();
-  });
-}
+// Página de produtos (dashboard)
+const lista = document.getElementById("lista_produtos");
+const pesquisa = document.getElementById("pesquisa_produto");
+const modal = document.getElementById("modal_edicao");
+const formEdicao = document.getElementById("form_edicao");
+let produtos = [];
+let produtoEmEdicao = null;
 
 async function carregarProdutos() {
-  if (!lista_produtos) {
-    return;
-  }
-
-
-const { data, error } = await supabaseClient
-  .from("produtos")
-  .select("*")
-  .order("id", { ascending: true });
-
-if (error) {
-  console.error("Erro ao buscar produtos:", error);
-  return;
-}
-
-let produtos = data || [];
-
-if (pesquisa_produto) {
-  const textoPesquisa = pesquisa_produto.value.toLowerCase();
-
-  produtos = produtos.filter(function (produto) {
-    return produto.nome.toLowerCase().includes(textoPesquisa);
-  });
-}
-
-
-  console.log("PRODUTOS RECEBIDOS:", data);
-  console.log("ERRO:", error);
-
+  const { data, error } = await supabaseClient.from("produtos").select("*").order("id", { ascending: true });
   if (error) {
     console.error("Erro ao buscar produtos:", error);
+    lista.innerHTML = '<tr><td class="vazio" colspan="7">Erro ao carregar os produtos.</td></tr>';
+    avisar("Não foi possível carregar os produtos.", "erro");
     return;
   }
-
-  lista_produtos.innerHTML = "";
-
-  if (produtos.length === 0) {
-    lista_produtos.innerHTML = `
-        <tr>
-            <td colspan="7">Nenhum produto encontrado.</td>
-        </tr>
-    `;
-    return;
-  }
-
-  produtos.forEach(function (produto) {
-    const linha = document.createElement("tr");
-
-    const qtdAtual = Number(produto.quantidade);
-    const qtdMinima = Number(produto.quantidade_minima);
-
-    if (qtdAtual <= qtdMinima) {
-      linha.classList.add("estoque-critico");
-    }
-
-    linha.innerHTML = `
-            <td>${produto.id}</td>
-            <td>${produto.nome}</td>
-            <td>
-                <button class="btn-diminuir" onclick="diminuirQuantidade(${produto.id})">-</button>
-                ${produto.quantidade}
-                <button class="btn-aumentar" onclick="aumentarQuantidade(${produto.id})">+</button>   
-            </td>
-            <td>${produto.quantidade_minima}</td>
-            <td>R$ ${produto.preco}</td>
-            <td>${produto.fornecedor}</td>
-            <td>
-                <button class="btn-excluir" onclick="excluirProduto(${produto.id})">Excluir</button>
-                <button class="btn-editar" onclick="editarProduto(${produto.id})">Editar</button>
-            </td>
-        `;
-
-    lista_produtos.appendChild(linha);
-  });
+  produtos = data || [];
+  renderizar();
 }
 
-carregarProdutos();
+function renderizar() {
+  const texto = pesquisa.value.trim().toLocaleLowerCase("pt-BR");
+  const filtrados = produtos.filter((p) => String(p.nome || "").toLocaleLowerCase("pt-BR").includes(texto));
+
+  if (filtrados.length === 0) {
+    lista.innerHTML = '<tr><td class="vazio" colspan="7">Nenhum produto encontrado.</td></tr>';
+    return;
+  }
+  lista.innerHTML = filtrados.map((p) => {
+    const baixo = Number(p.quantidade) <= Number(p.quantidade_minima);
+    return `<tr class="${baixo ? "critico" : ""}">
+      <td>${p.id}</td>
+      <td>${escaparHTML(p.nome)}</td>
+      <td><span class="qtd">
+        <button type="button" data-acao="diminuir" data-id="${p.id}" aria-label="Diminuir quantidade">−</button>
+        <span>${Number(p.quantidade)}</span>
+        <button type="button" data-acao="aumentar" data-id="${p.id}" aria-label="Aumentar quantidade">+</button>
+      </span> ${baixo ? '<span class="status baixo">Baixo</span>' : ""}</td>
+      <td>${Number(p.quantidade_minima)}</td>
+      <td>${moeda(p.preco)}</td>
+      <td>${escaparHTML(p.fornecedor || "—")}</td>
+      <td class="acoes">
+        <button type="button" class="btn btn-sec btn-mini" data-acao="editar" data-id="${p.id}">Editar</button>
+        <button type="button" class="btn btn-perigo btn-mini" data-acao="excluir" data-id="${p.id}">Excluir</button>
+      </td></tr>`;
+  }).join("");
+}
+
+async function alterarQuantidade(id, delta) {
+  const produto = produtos.find((p) => p.id === id);
+  if (!produto) return;
+  const nova = Math.max(0, Number(produto.quantidade) + delta);
+  if (nova === Number(produto.quantidade)) return;
+  const { error } = await supabaseClient.from("produtos").update({ quantidade: nova }).eq("id", id);
+  if (error) {
+    console.error("Erro ao atualizar quantidade:", error);
+    avisar("Não foi possível atualizar a quantidade.", "erro");
+    return;
+  }
+  await carregarProdutos();
+}
 
 async function excluirProduto(id) {
-  const confirmar = confirm("Tem certeza que deseja excluir este produto ?");
-
-  if (!confirmar) {
-    return;
-  }
-
+  if (!confirm("Tem certeza que deseja excluir este produto?")) return;
   const { error } = await supabaseClient.from("produtos").delete().eq("id", id);
-
   if (error) {
-    console.error("Erro ao excluir produto", error);
-    alert("Erro ao excluir produto.");
+    console.error("Erro ao excluir produto:", error);
+    avisar("Não foi possível excluir o produto (ele pode ter entradas ou saídas registradas).", "erro");
     return;
   }
-
-  alert("Produto excluido com sucesso!");
-  location.reload();
+  avisar("Produto excluído com sucesso.");
+  await carregarProdutos();
 }
 
-async function aumentarQuantidade(id) {
-  const { data, error } = await supabaseClient
-    .from("produtos")
-    .select("quantidade")
-    .eq("id", id)
-    .single();
-
-  console.log("Produto:", data);
-  console.log("Erro:", error);
-
-  const novaQuantidade = data.quantidade + 1;
-
-  console.log("Nova quantidade:", novaQuantidade);
-
-  const { error: erroUpdate } = await supabaseClient
-    .from("produtos")
-    .update({ quantidade: novaQuantidade })
-    .eq("id", id);
-
-  console.log("Erro ao atualizar:", erroUpdate);
-
-  carregarProdutos();
-}
-
-async function diminuirQuantidade(id) {
-  const { data, error } = await supabaseClient
-    .from("produtos")
-    .select("quantidade")
-    .eq("id", id)
-    .single();
-
-  console.log("Produto:", data);
-  console.log("Erro:", error);
-
-  const novaQuantidade = data.quantidade - 1;
-
-  console.log("Nova quantidade:", novaQuantidade);
-
-  const { error: erroUpdate } = await supabaseClient
-    .from("produtos")
-    .update({ quantidade: novaQuantidade })
-    .eq("id", id);
-
-  console.log("Erro ao atualizar:", erroUpdate);
-
-  carregarProdutos();
-}
-
-let produtoEmEdicao = null;
-async function editarProduto(id) {
-  const { data, error } = await supabaseClient
-    .from("produtos")
-    .select("*")
-    .eq("id", id);
-
-  if (error) {
-    console.log("ERRO AO BUSCAR PRODUTO:", error);
-    return;
-  }
-
-  const produto = data[0];
+function abrirEdicao(id) {
+  const p = produtos.find((item) => item.id === id);
+  if (!p) return;
   produtoEmEdicao = id;
-
-  console.log("Nome:", produto.nome);
-  console.log("Quantidade:", produto.quantidade);
-  console.log("Quantidade mínima:", produto.quantidade_minima);
-  console.log("Preço:", produto.preco);
-  console.log("Fornecedor:", produto.fornecedor);
-
-  console.log("nome:", document.getElementById("editar_nome"));
-  console.log("quantidade:", document.getElementById("editar_quantidade"));
-  console.log(
-    "quantidade mínima:",
-    document.getElementById("editar_quantidade_minima"),
-  );
-  console.log("preço:", document.getElementById("editar_preco"));
-  console.log("fornecedor:", document.getElementById("editar_fornecedor"));
-
-  document.getElementById("editar_nome").value = produto.nome;
-  document.getElementById("editar_quantidade").value = produto.quantidade;
-  document.getElementById("editar_quantidade_minima").value =
-    produto.quantidade_minima;
-  document.getElementById("editar_preco").value = produto.preco;
-  document.getElementById("editar_fornecedor").value = produto.fornecedor;
-
-  document.getElementById("form_edicao").style.display = "block";
+  document.getElementById("editar_nome").value = p.nome ?? "";
+  document.getElementById("editar_quantidade").value = p.quantidade ?? 0;
+  document.getElementById("editar_quantidade_minima").value = p.quantidade_minima ?? 0;
+  document.getElementById("editar_preco").value = p.preco ?? 0;
+  document.getElementById("editar_fornecedor").value = p.fornecedor ?? "";
+  modal.classList.add("aberto");
+  document.getElementById("editar_nome").focus();
 }
 
-document
-  .getElementById("btn_cancelar_edicao")
-  .addEventListener("click", function () {
-    document.getElementById("form_edicao").style.display = "none";
-  });
+function fecharEdicao() {
+  modal.classList.remove("aberto");
+  produtoEmEdicao = null;
+}
 
-document
-  .getElementById("btn_salvar_edicao")
-  .addEventListener("click", async function () {
-    const nome = document.getElementById("editar_nome").value;
-    const quantidade = document.getElementById("editar_quantidade").value;
-    const quantidadeMinima = document.getElementById(
-      "editar_quantidade_minima",
-    ).value;
-    const preco = document.getElementById("editar_preco").value;
-    const fornecedor = document.getElementById("editar_fornecedor").value;
+lista.addEventListener("click", (event) => {
+  const botao = event.target.closest("button[data-acao]");
+  if (!botao) return;
+  const id = Number(botao.dataset.id);
+  const acoes = {
+    aumentar: () => alterarQuantidade(id, 1),
+    diminuir: () => alterarQuantidade(id, -1),
+    editar: () => abrirEdicao(id),
+    excluir: () => excluirProduto(id),
+  };
+  acoes[botao.dataset.acao]?.();
+});
 
-    const { data, error } = await supabaseClient
-      .from("produtos")
-      .update({
-        nome: nome,
-        quantidade: quantidade,
-        quantidade_minima: quantidadeMinima,
-        preco: preco,
-        fornecedor: fornecedor,
-      })
-      .eq("id", produtoEmEdicao);
+formEdicao.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const nome = document.getElementById("editar_nome").value.trim();
+  const quantidade = Number(document.getElementById("editar_quantidade").value);
+  const quantidadeMinima = Number(document.getElementById("editar_quantidade_minima").value);
+  const preco = Number(document.getElementById("editar_preco").value);
 
-    if (error) {
-      alert("Erro ao atualizar produto!");
-      return;
-    }
+  if (!nome) return avisar("Informe o nome do produto.", "erro");
+  if ([quantidade, quantidadeMinima, preco].some((n) => Number.isNaN(n) || n < 0))
+    return avisar("Quantidades e preço não podem ser negativos.", "erro");
 
-    document.getElementById("form_edicao").style.display = "none";
+  const { error } = await supabaseClient.from("produtos").update({
+    nome, quantidade, quantidade_minima: quantidadeMinima, preco,
+    fornecedor: document.getElementById("editar_fornecedor").value.trim(),
+  }).eq("id", produtoEmEdicao);
 
-    await carregarProdutos();
-  });
+  if (error) {
+    console.error("Erro ao atualizar produto:", error);
+    return avisar("Erro ao atualizar o produto.", "erro");
+  }
+  fecharEdicao();
+  avisar("Produto atualizado.");
+  await carregarProdutos();
+});
+
+document.getElementById("btn_cancelar_edicao").addEventListener("click", fecharEdicao);
+modal.addEventListener("click", (event) => { if (event.target === modal) fecharEdicao(); });
+document.addEventListener("keydown", (event) => { if (event.key === "Escape") fecharEdicao(); });
+pesquisa.addEventListener("input", renderizar);
+
+carregarProdutos();

@@ -1,9 +1,5 @@
 // Relatórios do Controle de Estoque
-// Mantém a mesma conexão Supabase usada no restante do projeto.
-const supabaseUrl = 'https://vxrmaqdezjfizlbjmpuj.supabase.co';
-const supabaseKey = 'sb_publishable_th74EEn9qPhWqlvnjXpuqA_L3T3v4wC';
 
-const supabaseClient = window.supabase.createClient(supabaseUrl, supabaseKey);
 
 const el = (id) => document.getElementById(id);
 

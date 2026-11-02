@@ -1,38 +1,19 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="pt-BR">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Controle de Estoque - Relatórios</title>
-    <link rel="stylesheet" href="relatorios.css">
-    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-    <script src="relatorios.js" defer></script>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Controle de Estoque - Relatórios</title>
+<link rel="stylesheet" href="app.css" />
 </head>
-<body>
-    <header class="topo">
-        <h1>Controle de Estoque</h1>
-        <a class="sair" href="index.html">Sair</a>
-    </header>
-
-    <div class="layout">
-        <nav class="menu">
-            <h2>Menu</h2>
-            <ul>
-                <li><a href="dashboard.html">Produtos</a></li>
-                <li><a href="entradas.html">Entradas</a></li>
-                <li><a href="saidas.html">Saídas</a></li>
-                <li><a class="ativo" href="relatorios.html">Relatórios</a></li>
-                <hr>
-            </ul>
-        </nav>
-
-        <main class="conteudo">
+<body class="aguardando" data-acesso="privado" data-pagina="relatorios">
+<main class="conteudo">
             <div class="titulo-pagina">
                 <div>
                     <h2>Relatórios do estoque</h2>
                     <p>Acompanhe os produtos e identifique o que precisa de reposição.</p>
                 </div>
-                <button id="btn-atualizar" class="btn-principal" type="button">Atualizar dados</button>
+                <button id="btn-atualizar" class="btn btn-primario" type="button">Atualizar dados</button>
             </div>
 
             <p id="mensagem" class="mensagem" role="status">Carregando informações...</p>
@@ -144,6 +125,8 @@
             </section>
             <p class="rodape">Controle de Estoque • Relatórios</p>
         </main>
-    </div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="common.js"></script>
+<script src="relatorios.js"></script>
 </body>
 </html>

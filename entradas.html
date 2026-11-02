@@ -1,52 +1,40 @@
 <!doctype html>
-<html lang="en">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <link rel="stylesheet" href="entradas.css" />
-    <title>Entradas</title>
-  </head>
-  <body>
-        <header class="cabecalho"> <a href="dashboard.html">← Menu</a>
-  <h1>Entrada de produtos</h1>
-</header>
-    <div class="container">
-      <form id="form_entrada">
-        <select name="produto" id="produto" required>
-          <option value="">Selecione um produto</option>
-        </select>
-        <input
-          type="number"
-          id="quantidade_entrada"
-          placeholder="Quantidade de entrada: "
-          main="1"
-          step="1"
-          required
-        />
-        <button>Registrar entrada</button>
-        <button type="reset">Limpar</button>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Controle de Estoque - Entradas</title>
+<link rel="stylesheet" href="app.css" />
+</head>
+<body class="aguardando" data-acesso="privado" data-pagina="entradas" data-tipo="entrada">
+  <main class="conteudo">
+    <div class="titulo-pagina"><div><h2>Entradas de produtos</h2><p>Registre produtos que chegaram ao estoque.</p></div></div>
+    <section class="painel" style="max-width:680px">
+      <form id="form_movimento">
+        <div class="form-grid">
+          <div class="inteiro"><label for="produto">Produto</label>
+            <select id="produto" required><option value="">Selecione um produto</option></select></div>
+          <div class="inteiro"><label for="quantidade">Quantidade</label>
+            <input type="number" id="quantidade" min="1" step="1" placeholder="Ex.: 10" required /></div>
+        </div>
+        <div class="acoes-form">
+          <button type="submit" class="btn btn-primario">Registrar entrada</button>
+          <button type="reset" class="btn btn-sec">Limpar</button>
+        </div>
       </form>
-         <section class="historico">
-  <h2>Histórico de entradas</h2>
-
-  <table>
-    <thead>
-      <tr>
-        <th>Produto</th>
-        <th>Quantidade</th>
-        <th>Data</th>
-      </tr>
-    </thead>
-
-    <tbody id="lista_entradas">
-      <tr>
-        <td colspan="3">Carregando entradas...</td>
-      </tr>
-    </tbody>
-  </table>
-</section>
-    </div>
-    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-    <script src="entrada.js"></script>
-  </body>
+    </section>
+    <section class="painel">
+      <div class="cabecalho-secao"><div><h3>Histórico de entradas</h3></div></div>
+      <div class="tabela-wrapper">
+        <table>
+          <thead><tr><th>Produto</th><th>Quantidade</th><th>Data</th></tr></thead>
+          <tbody id="lista_movimentos"><tr><td class="vazio" colspan="3">Carregando...</td></tr></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="common.js"></script>
+  <script src="movimentos.js"></script>
+</body>
 </html>
