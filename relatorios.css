@@ -272,6 +272,11 @@ td.vazio {
     background: #fee4e2;
 }
 
+.status.ajuste {
+    color: #175cd3;
+    background: #d1e9ff;
+}
+
 .nota {
     color: #667085;
     font-size: 13px;

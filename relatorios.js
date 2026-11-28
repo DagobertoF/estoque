@@ -169,6 +169,30 @@ async function carregarTabelaMovimentos(nomeTabela, tipo, mapaProdutos) {
     });
 }
 
+// Ajustes manuais de estoque (contagem, perda, correção). Ficam numa tabela
+// própria (ajustes_estoque) porque têm motivo obrigatório e saldo antes/depois.
+async function carregarAjustes(mapaProdutos) {
+    const { data, error } = await supabaseClient
+        .from('ajustes_estoque')
+        .select('id, produto_id, quantidade_anterior, quantidade_nova, motivo, criado_em');
+
+    if (error) throw new Error(`ajustes_estoque: ${error.message}`);
+
+    return (data || []).map((item) => {
+        const produto = mapaProdutos.get(String(item.produto_id));
+        const diferenca = Number(item.quantidade_nova) - Number(item.quantidade_anterior);
+        const sinal = diferenca > 0 ? '+' : '';
+
+        return {
+            tipo: 'ajuste',
+            produto: produto?.nome || `Produto ID ${item.produto_id}`,
+            quantidade: `${item.quantidade_anterior} → ${item.quantidade_nova} (${sinal}${diferenca})`,
+            data: item.criado_em,
+            observacao: item.motivo || '—'
+        };
+    });
+}
+
 async function carregarMovimentacoes() {
     const tbody = el('tabela-movimentos');
     const aviso = el('aviso-movimentos');
@@ -187,6 +211,13 @@ async function carregarMovimentacoes() {
         }
     }
 
+    try {
+        movimentosCarregados.push(...await carregarAjustes(mapaProdutos));
+    } catch (erro) {
+        console.warn('Não foi possível consultar a tabela ajustes_estoque:', erro.message);
+        avisos.push(`Não foi possível carregar ajustes_estoque: ${erro.message}`);
+    }
+
     movimentosCarregados.sort((a, b) => {
         const dataA = a.data ? new Date(a.data).getTime() : 0;
         const dataB = b.data ? new Date(b.data).getTime() : 0;
@@ -196,9 +227,16 @@ async function carregarMovimentacoes() {
     renderizarMovimentos();
     aviso.textContent = avisos.length
         ? `${avisos.join(' | ')}. Confira o nome da tabela, as colunas e as permissões SELECT no Supabase.`
-        : 'Exibindo o histórico salvo nas tabelas entradas e saidas.';
+        : 'Exibindo entradas, saídas e ajustes manuais de estoque.';
 
     return avisos;
+}
+
+// Texto fixo (sem dados do usuário): classe de cor + rótulo de cada tipo.
+function rotuloMovimento(tipo) {
+    if (tipo === 'entrada') return '<span class="status ok">Entrada</span>';
+    if (tipo === 'ajuste') return '<span class="status ajuste">Ajuste</span>';
+    return '<span class="status baixo">Saída</span>';
 }
 
 function renderizarMovimentos() {
@@ -213,7 +251,7 @@ function renderizarMovimentos() {
 
     tbody.innerHTML = lista.map((m) => `
         <tr>
-            <td><span class="status ${m.tipo === 'entrada' ? 'ok' : 'baixo'}">${m.tipo === 'entrada' ? 'Entrada' : 'Saída'}</span></td>
+            <td>${rotuloMovimento(m.tipo)}</td>
             <td>${escaparHTML(m.produto)}</td>
             <td>${escaparHTML(m.quantidade)}</td>
             <td>${escaparHTML(dataFormatada(m.data))}</td>
