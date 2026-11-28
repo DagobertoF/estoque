@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="stylesheet" href="form_prod.css" />
+    <title>Formulario de Cadastro</title>
+  </head>
+  <body>
+    <div class="container">
+      <h1>Preencha para Cadastrar seu Item</h1>
+      <div class="cadastro">
+        <form id="form_produto">
+          <input
+            type="text"
+            id="nome"
+            placeholder="Nome do produto"
+            maxlength="120"
+            required
+          />
+          <input
+            type="number"
+            id="quantidade"
+            placeholder="Quantidade"
+            min="0"
+            step="1"
+          />
+          <input
+            type="number"
+            id="qnt_minima"
+            placeholder="Quantidade mínima"
+            min="0"
+            step="1"
+          />
+          <input
+            type="number"
+            id="preco"
+            step="0.01"
+            min="0.00"
+            placeholder="Preço Unitário"
+          />
+          <input
+            type="text"
+            id="fornecedor"
+            placeholder="Fornecedor"
+            maxlength="120"
+          />
+          <button type="submit">Cadastrar</button>
+        </form>
+      </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="supabase-client.js"></script>
+    <script src="cadastro.js"></script>
+  </body>
+</html>

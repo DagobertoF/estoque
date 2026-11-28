@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="stylesheet" href="dashboard.css" />
+    <title>Controle de Estoque - Dashboard</title>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="supabase-client.js"></script>
+    <script src="dashboard.js" defer></script>
+  </head>
+  <body>
+    <header class="topo">
+      <h1>Bem-vindo ao Controle de Estoque</h1>
+      <input
+        type="text"
+        id="pesquisa_produto"
+        placeholder="Pesquisar produto..."
+      />
+      <h1><a href="index.html" data-sair>Sair</a></h1>
+    </header>
+    <div class="layout">
+      <nav class="menu">
+        <h2>Menu</h2>
+
+        <ul>
+          <li><a href="form_prod.html">Cadastrar Produtos</a></li>
+          <li><a href="entradas.html">Entradas</a></li>
+          <li><a href="saidas.html">Saídas</a></li>
+          <li><a href="relatorios.html">Relatórios</a></li>
+          <hr />
+        </ul>
+      </nav>
+
+      <main class="conteudo">
+        <h2>Produtos cadastrados</h2>
+
+        <table>
+          <thead>
+            <tr>
+              <th>id</th>
+              <th>Nome</th>
+              <th>Quantidade</th>
+              <th>Quantidade mínima</th>
+              <th>Preço</th>
+              <th>Fornecedor</th>
+              <th>Ações</th>
+            </tr>
+          </thead>
+
+          <tbody id="lista_produtos"></tbody>
+        </table>
+
+        <form id="form_edicao">
+          <div class="modal-conteudo">
+            <h2>Editar produto</h2>
+
+            <label for="editar_nome">Nome</label>
+            <input type="text" id="editar_nome" maxlength="120" required />
+
+            <label for="editar_quantidade_minima">Quantidade mínima</label>
+            <input
+              type="number"
+              id="editar_quantidade_minima"
+              min="0"
+              step="1"
+            />
+
+            <label for="editar_preco">Preço unitário (R$)</label>
+            <input type="number" id="editar_preco" min="0" step="0.01" />
+
+            <label for="editar_fornecedor">Fornecedor</label>
+            <input type="text" id="editar_fornecedor" maxlength="120" />
+
+            <div class="botoes-container">
+              <button type="submit" id="btn_salvar_edicao">
+                Salvar alterações
+              </button>
+              <button type="button" id="btn_cancelar_edicao">Cancelar</button>
+            </div>
+
+            <h3>Ajustar estoque</h3>
+            <p class="modal-nota">
+              Use para correções (contagem, perda, erro). Fica registrado com
+              seu usuário e o motivo. Para compras e vendas, use Entradas e
+              Saídas.
+            </p>
+
+            <label for="editar_quantidade">Quantidade atual</label>
+            <input type="number" id="editar_quantidade" readonly />
+
+            <label for="editar_nova_quantidade">Nova quantidade</label>
+            <input
+              type="number"
+              id="editar_nova_quantidade"
+              min="0"
+              step="1"
+            />
+
+            <label for="editar_motivo">Motivo do ajuste</label>
+            <input
+              type="text"
+              id="editar_motivo"
+              maxlength="300"
+              placeholder="Ex.: contagem física, produto danificado"
+            />
+
+            <button type="button" id="btn_ajustar_estoque">
+              Aplicar ajuste
+            </button>
+          </div>
+        </form>
+      </main>
+    </div>
+  </body>
+</html>
