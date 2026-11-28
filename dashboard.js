@@ -1,14 +1,13 @@
 // =====================================================================
-// dashboard.js — página de produtos
+// dashboard.js — página de produtos (com fotos)
 //
-// Mudanças em relação ao script.js antigo:
-//  • Estoque NUNCA é alterado direto na tabela: os botões + e − chamam
-//    registrar_entrada / registrar_saida, e o ajuste manual chama
+//  • Estoque NUNCA é alterado direto na tabela: + e − chamam
+//    registrar_entrada / registrar_saida; o ajuste manual chama
 //    ajustar_estoque (com motivo). Tudo fica registrado no histórico.
-//  • "Excluir" virou exclusão lógica (ativo = false): o histórico é mantido.
-//  • As linhas são montadas com textContent/addEventListener, sem
-//    innerHTML nem onclick="" — um nome de produto malicioso não executa.
-//  • A pesquisa filtra a lista já carregada (não consulta o banco a cada tecla).
+//  • "Excluir" é exclusão lógica (ativo = false): o histórico é mantido.
+//  • Linhas montadas com textContent/addEventListener (sem innerHTML).
+//  • A pesquisa filtra a lista já carregada.
+//  • NOVO: miniatura na lista; na edição dá para trocar ou remover a foto.
 // =====================================================================
 
 const listaProdutos = document.getElementById("lista_produtos");
@@ -26,9 +25,16 @@ const botaoSalvar = document.getElementById("btn_salvar_edicao");
 const botaoCancelar = document.getElementById("btn_cancelar_edicao");
 const botaoAjustar = document.getElementById("btn_ajustar_estoque");
 
+const campoFoto = document.getElementById("editar_foto");
+const previaFoto = document.getElementById("editar_foto_previa");
+const botaoSalvarFoto = document.getElementById("btn_salvar_foto");
+const botaoRemoverFoto = document.getElementById("btn_remover_foto");
+
 let produtos = [];
+let linksDasMiniaturas = new Map(); // caminho da miniatura -> link temporário
 let produtoEmEdicao = null;
 let operacaoEmAndamento = false; // evita clique duplo enquanto aguarda o banco
+let previaTemporaria = null; // link local da foto escolhida (ainda não enviada)
 
 // ---------------------------------------------------------------------
 // Montagem da tabela
@@ -43,7 +49,7 @@ function criarCelula(texto) {
 function criarLinhaDeMensagem(texto) {
   const linha = document.createElement("tr");
   const celula = criarCelula(texto);
-  celula.colSpan = 7;
+  celula.colSpan = 8;
   linha.appendChild(celula);
   return linha;
 }
@@ -56,6 +62,37 @@ function criarBotao(texto, classe, rotulo, aoClicar) {
   botao.setAttribute("aria-label", rotulo);
   botao.addEventListener("click", aoClicar);
   return botao;
+}
+
+// Miniatura (ou imagem padrão se não houver foto / se o link falhar).
+function criarCelulaDeFoto(produto) {
+  const celula = document.createElement("td");
+  const imagem = document.createElement("img");
+
+  imagem.className = "foto-produto";
+  imagem.alt = "Foto de " + produto.nome;
+  imagem.width = 48;
+  imagem.height = 48;
+  imagem.loading = "lazy";
+
+  const link = produto.imagem_path
+    ? linksDasMiniaturas.get(caminhoDaMiniatura(produto.imagem_path))
+    : null;
+
+  imagem.src = link || IMAGEM_PLACEHOLDER;
+
+  // Se o link expirou ou o arquivo não existe, cai na imagem padrão
+  // (uma vez só, para não entrar em laço).
+  imagem.addEventListener(
+    "error",
+    function () {
+      imagem.src = IMAGEM_PLACEHOLDER;
+    },
+    { once: true },
+  );
+
+  celula.appendChild(imagem);
+  return celula;
 }
 
 function criarLinha(produto) {
@@ -94,6 +131,7 @@ function criarLinha(produto) {
 
   linha.append(
     criarCelula(produto.id),
+    criarCelulaDeFoto(produto),
     criarCelula(produto.nome),
     colunaQuantidade,
     criarCelula(produto.quantidade_minima),
@@ -133,7 +171,7 @@ function renderizarProdutos() {
 async function carregarProdutos() {
   const { data, error } = await supabaseClient
     .from("produtos")
-    .select("id, nome, quantidade, quantidade_minima, preco, fornecedor")
+    .select("id, nome, quantidade, quantidade_minima, preco, fornecedor, imagem_path")
     .eq("ativo", true)
     .order("id", { ascending: true });
 
@@ -148,7 +186,19 @@ async function carregarProdutos() {
   }
 
   produtos = data || [];
+
+  // Mostra a lista já (com imagem padrão) e só depois pede os links das
+  // miniaturas, para a tela não esperar por eles.
   renderizarProdutos();
+
+  const caminhos = produtos
+    .filter((produto) => produto.imagem_path)
+    .map((produto) => caminhoDaMiniatura(produto.imagem_path));
+
+  if (caminhos.length > 0) {
+    linksDasMiniaturas = await obterLinksDasImagens(caminhos);
+    renderizarProdutos();
+  }
 }
 
 // ---------------------------------------------------------------------
@@ -178,7 +228,7 @@ async function movimentoRapido(produto, funcao, observacao) {
 }
 
 // ---------------------------------------------------------------------
-// Excluir (exclusão lógica)
+// Excluir (exclusão lógica; a foto fica guardada junto do produto)
 // ---------------------------------------------------------------------
 
 async function removerProduto(produto) {
@@ -222,6 +272,29 @@ async function removerProduto(produto) {
 // Janela de edição
 // ---------------------------------------------------------------------
 
+function liberarPreviaTemporaria() {
+  if (previaTemporaria) {
+    URL.revokeObjectURL(previaTemporaria);
+    previaTemporaria = null;
+  }
+}
+
+// Mostra na janela a foto ATUAL do produto (ou a imagem padrão).
+async function mostrarFotoAtual(produto) {
+  previaFoto.src = IMAGEM_PLACEHOLDER;
+  botaoRemoverFoto.hidden = !produto.imagem_path;
+
+  if (!produto.imagem_path) return;
+
+  const links = await obterLinksDasImagens([produto.imagem_path]);
+  const link = links.get(produto.imagem_path);
+
+  // Só atualiza se a janela ainda for do mesmo produto.
+  if (link && produtoEmEdicao && produtoEmEdicao.id === produto.id) {
+    previaFoto.src = link;
+  }
+}
+
 function abrirEdicao(produto) {
   produtoEmEdicao = produto;
 
@@ -234,6 +307,10 @@ function abrirEdicao(produto) {
   campoNovaQuantidade.value = "";
   campoMotivo.value = "";
 
+  campoFoto.value = "";
+  liberarPreviaTemporaria();
+  mostrarFotoAtual(produto);
+
   formEdicao.style.display = "block";
   campoNome.focus();
 }
@@ -241,6 +318,8 @@ function abrirEdicao(produto) {
 function fecharEdicao() {
   formEdicao.style.display = "none";
   produtoEmEdicao = null;
+  campoFoto.value = "";
+  liberarPreviaTemporaria();
 }
 
 // Salva só os dados cadastrais. A quantidade NÃO é editada aqui.
@@ -354,6 +433,115 @@ async function aplicarAjuste() {
 }
 
 // ---------------------------------------------------------------------
+// Foto do produto: trocar e remover
+// ---------------------------------------------------------------------
+
+// Ao escolher um arquivo: valida e mostra a pré-visualização (nada é enviado ainda).
+function aoEscolherFoto() {
+  const arquivo = campoFoto.files[0];
+
+  liberarPreviaTemporaria();
+
+  if (!arquivo) {
+    if (produtoEmEdicao) mostrarFotoAtual(produtoEmEdicao);
+    return;
+  }
+
+  try {
+    validarArquivoDeImagem(arquivo);
+  } catch (erro) {
+    alert(erro.message);
+    campoFoto.value = "";
+    if (produtoEmEdicao) mostrarFotoAtual(produtoEmEdicao);
+    return;
+  }
+
+  previaTemporaria = URL.createObjectURL(arquivo);
+  previaFoto.src = previaTemporaria;
+}
+
+// Ordem das etapas (para nunca deixar arquivo órfão nem produto sem foto):
+//  1) reduz a imagem (se for inválida, nada mais acontece);
+//  2) envia a nova foto e a miniatura;
+//  3) grava o novo caminho no produto (se falhar, apaga o que enviou);
+//  4) só então apaga a foto antiga.
+async function salvarFoto() {
+  if (!produtoEmEdicao || operacaoEmAndamento) return;
+
+  const arquivo = campoFoto.files[0];
+
+  if (!arquivo) {
+    alert("Escolha uma foto primeiro.");
+    return;
+  }
+
+  const produto = produtoEmEdicao;
+  const caminhoAntigo = produto.imagem_path;
+
+  operacaoEmAndamento = true;
+  botaoSalvarFoto.disabled = true;
+
+  try {
+    const imagens = await prepararImagens(arquivo);
+    const empresaId = await obterEmpresaId();
+    const caminhoNovo = await enviarImagem(empresaId, produto.id, imagens);
+
+    try {
+      await salvarCaminhoDaImagem(produto.id, caminhoNovo);
+    } catch (erro) {
+      await apagarImagens(caminhoNovo);
+      throw erro;
+    }
+  } catch (erro) {
+    console.error("Erro ao salvar a foto:", erro);
+    alert("Não foi possível salvar a foto: " + mensagemDeErro(erro));
+    return;
+  } finally {
+    operacaoEmAndamento = false;
+    botaoSalvarFoto.disabled = false;
+  }
+
+  if (caminhoAntigo) {
+    await apagarImagens(caminhoAntigo);
+  }
+
+  alert("Foto atualizada com sucesso!");
+  fecharEdicao();
+  await carregarProdutos();
+}
+
+async function removerFoto() {
+  if (!produtoEmEdicao || !produtoEmEdicao.imagem_path || operacaoEmAndamento) {
+    return;
+  }
+
+  if (!confirm("Remover a foto deste produto?")) return;
+
+  const produto = produtoEmEdicao;
+
+  operacaoEmAndamento = true;
+  botaoRemoverFoto.disabled = true;
+
+  try {
+    // Primeiro desvincula no banco; só depois apaga os arquivos.
+    await salvarCaminhoDaImagem(produto.id, null);
+  } catch (erro) {
+    console.error("Erro ao remover a foto:", erro);
+    alert("Não foi possível remover a foto: " + mensagemDeErro(erro));
+    return;
+  } finally {
+    operacaoEmAndamento = false;
+    botaoRemoverFoto.disabled = false;
+  }
+
+  await apagarImagens(produto.imagem_path);
+
+  alert("Foto removida.");
+  fecharEdicao();
+  await carregarProdutos();
+}
+
+// ---------------------------------------------------------------------
 // Eventos
 // ---------------------------------------------------------------------
 
@@ -366,6 +554,9 @@ formEdicao.addEventListener("submit", function (evento) {
 
 botaoCancelar.addEventListener("click", fecharEdicao);
 botaoAjustar.addEventListener("click", aplicarAjuste);
+campoFoto.addEventListener("change", aoEscolherFoto);
+botaoSalvarFoto.addEventListener("click", salvarFoto);
+botaoRemoverFoto.addEventListener("click", removerFoto);
 
 // Enter nos campos do ajuste aplica o AJUSTE (e não salva os dados cadastrais).
 [campoNovaQuantidade, campoMotivo].forEach(function (campo) {
